@@ -246,6 +246,7 @@ td,th{
   <option value="4–6">4–6 Jahre</option>
   <option value="6–8">6–8 Jahre</option>
   <option value="8–12">8–12 Jahre</option>
+  <option value="Jungschar">Jungschar</option>
 </select>
 
 <p>Wann hat die Gruppe ihre Termine?</p>
@@ -481,6 +482,52 @@ td,th{
 </div>
 </div>
 </label>
+
+<label style="
+ flex:1;
+ min-width:250px;
+">
+ <strong>Jungschar</strong><br>
+
+ <input
+ type="file"
+ id="gjungschar"
+ accept=".xlsx,.csv"
+ onchange="updateFileName(this)">
+
+ <button
+ type="button"
+ class="file-btn"
+ onclick="openModal('gjungschar')">
+ 📂 Datei auswählen
+ </button>
+
+ <div
+ id="gjungscharName"
+ style="
+ margin-top:8px;
+ color:#64748b;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ ">
+ <span>Keine Datei ausgewählt</span>
+
+ <button
+ type="button"
+ id="gjungscharRemove"
+ onclick="removeFile('gjungschar')"
+ style="
+ display:none;
+ background:#fee2e2;
+ color:#dc2626;
+ ">
+ Entfernen
+ </button>
+
+ </div>
+</label>
+
 <div class="card">
 
 <h3>Wochentag der Kinderstunde</h3>
@@ -506,6 +553,17 @@ td,th{
     ➕ Hinzufügen
   </button>
 
+<button
+ type="button"
+ onclick="loescheAlleSperrtermine()"
+ style="
+ background:#fee2e2;
+ color:#dc2626;
+ ">
+ 🗑 Alle löschen
+</button>
+
+
 </div>
 
 <table id="sperrtermineTabelle">
@@ -530,6 +588,13 @@ td,th{
 
 </div>
 <button onclick="auswerten()">Auswerten</button>
+<button onclick="zeigeNaechstesJahr()">
+ 📅 Nächstes Jahr
+</button>
+<button onclick="zeigeHinweise()">
+ ⚠ Auffälligkeiten
+</button>
+
 <button onclick="exportExcel()">Excel herunterladen</button>
 <button onclick="gruppeWaehlenPDF()">
   PDF erstellen
@@ -561,8 +626,6 @@ td,th{
 <th>Aktuelle Gruppe</th>
 <th>Wechsel am</th>
 <th>Neue Gruppe</th>
-<th>Nächstes Quartal</th>
-<th>Hinweis</th>
 </tr>
 </thead>
 <tbody></tbody>
@@ -593,9 +656,23 @@ const gruppen = [
   {
     name: "8–12",
     wechselAlter: 12
-  }
+  },
+  {
+  name: "Jungschar",
+  wechselAlter: 16
+ }
 
 ];
+
+
+function speichereSperrtermine() {
+ localStorage.setItem(
+  "sperrtermine",
+  JSON.stringify(sperrtermine)
+ );
+}
+
+
 
 function openModal(inputId){
 
@@ -743,6 +820,7 @@ if(deleteInputId === "g14") gruppe = "1–4";
   if(deleteInputId === "g45") gruppe = "4–6";
   if(deleteInputId === "g67") gruppe = "6–8";
   if(deleteInputId === "g811") gruppe = "8–12";
+  if(deleteInputId === "gjungschar") gruppe = "Jungschar";
 
   // Datei entfernen
   input.value = "";
@@ -845,6 +923,7 @@ function addSperrtermin(){
   });
 
   renderSperrtermine();
+  speichereSperrtermine();
 
   document.getElementById("sperrDatum").value = "";
   document.getElementById("sperrGrund").value = "";
@@ -855,8 +934,23 @@ function deleteSperrtermin(index){
   sperrtermine.splice(index,1);
 
   renderSperrtermine();
+  speichereSperrtermine();
 
 }
+
+function loescheAlleSperrtermine(){
+
+ if(!confirm("Alle Sperrtermine löschen?")){
+  return;
+ }
+
+ sperrtermine = [];
+
+ localStorage.removeItem("sperrtermine");
+
+ renderSperrtermine();
+}
+
 
 function renderSperrtermine(){
 
@@ -943,7 +1037,8 @@ function gruppeNachAlter(alter){
 
   }
 
-  return "Jungschar";
+  return "Jugend";
+
 
 }
 
@@ -982,7 +1077,8 @@ async function auswerten() {
   { f: document.getElementById("g14").files[0], g: "1–4" },
   { f: document.getElementById("g45").files[0], g: "4–6" },
 { f: document.getElementById("g67").files[0], g: "6–8" },
-{ f: document.getElementById("g811").files[0], g: "8–12" }
+{ f: document.getElementById("g811").files[0], g: "8–12" },
+{ f: document.getElementById("gjungschar").files[0], g: "Jungschar" }
 ];
 
   let alle = [];
@@ -1012,21 +1108,37 @@ if (dob) {
 const alterHeute = alterAm(dob, new Date());
 const erwarteteGruppe = gruppeNachAlter(alterHeute);
 
-if (erwarteteGruppe !== k._gruppe && k._gruppe !== "8–12") {
-  warnung = "⚠ Gruppe prüfen";
+if (
+ erwarteteGruppe !== k._gruppe &&
+ k._gruppe !== "8–12" &&
+ k._gruppe !== "Jungschar"
+) {
+ warnung = "⚠ Gruppe prüfen";
 }
+
 
   wechsel = wechselDatum(dob, k._gruppe);
 
-  if (wechsel) {
-    if (k._gruppe === "8–12") {
+if (wechsel) {
+
+ if (k._gruppe === "8–12") {
+
   neueGruppe = "Jungschar";
 
-} else {
-  neueGruppe = gruppeNachAlter(alterAm(dob, wechsel));
+ } else if (k._gruppe === "Jungschar") {
+
+  neueGruppe = "Jugend";
+
+ } else {
+
+  neueGruppe = gruppeNachAlter(
+   alterAm(dob, wechsel)
+  );
+
+ }
+
+ wechselText = formatDate(wechsel);
 }
-    wechselText = formatDate(wechsel);
-  }
 }
 const wechseltNaechstes = wechsel ? istNaechstesQuartal(wechsel) : false;
 
@@ -1057,8 +1169,6 @@ tr.innerHTML = `
   <td>${k._gruppe}</td>
   <td>${wechselText}</td>
   <td>${neueGruppe}</td>
-  <td>${wechseltNaechstes ? "✅ Ja" : "—"}</td>
-  <td>${warnung}</td>
 `;
 tbody.appendChild(tr);
   });
@@ -1198,7 +1308,8 @@ doc.text(
 
       if(grund){
 
-        doc.setFillColor(220);
+        doc.setFillColor(255, 220, 220);
+
 
         doc.rect(
           x,
@@ -1520,11 +1631,13 @@ termine.forEach(t => {
 
   doc.setLineWidth(0.5);
 
-  doc.circle(
-    x + 1.5,
-    y - 1.5,
-    1.5
-  );
+  doc.setFillColor(255, 215, 0);
+doc.circle(
+ x + 1.5,
+ y - 1.5,
+ 1.5,
+ "FD"
+);
 
   doc.setLineWidth(0.2);
 
@@ -1552,11 +1665,13 @@ termine.forEach(t => {
 
           doc.setLineWidth(0.5);
 
-          doc.circle(
-            x + 1.5,
-            y - 1.5,
-            1.5
-          );
+          doc.setFillColor(255, 215, 0);
+doc.circle(
+ x + 1.5,
+ y - 1.5,
+ 1.5,
+ "FD"
+);
 
           doc.setLineWidth(0.2);
 
@@ -1582,11 +1697,13 @@ termine.forEach(t => {
 
         doc.setLineWidth(0.5);
 
-        doc.circle(
-          x + 1.5,
-          y - 1.5,
-          1.5
-        );
+        doc.setFillColor(255, 215, 0);
+doc.circle(
+ x + 1.5,
+ y - 1.5,
+ 1.5,
+ "FD"
+);
 
         doc.setLineWidth(0.2);
 
@@ -1675,6 +1792,7 @@ window.open(
 }
 
 function wechselDatum(dob, aktuelleGruppe){
+
 
   const gruppe =
     gruppen.find(
@@ -1886,13 +2004,171 @@ function showInfoModal(title, text){
     "flex";
 }
 
+function closeJahrModal(){
+
+ document.getElementById(
+  "jahrModal"
+ ).style.display = "none";
+
+}
+function closeHinweisModal(){
+
+ document.getElementById(
+ "hinweisModal"
+ ).style.display = "none";
+
+}
+
 function closeInfoModal(){
 
   document.getElementById("infoModal").style.display =
     "none";
 }
 
+function zeigeNaechstesJahr() {
 
+ const jahr =
+  new Date().getFullYear() + 1;
+
+ const liste = ergebnis.filter(e => {
+
+  const wechsel =
+   dateAusString(e.WechselAm);
+
+  return (
+   wechsel &&
+   wechsel.getFullYear() === jahr
+  );
+
+ });
+
+ if(liste.length === 0){
+
+  showInfoModal(
+   "Keine Wechsel",
+   "Im Jahr " + jahr +
+   " wurden keine Wechsel gefunden."
+  );
+
+  return;
+ }
+
+ liste.sort(
+  (a,b) =>
+  dateAusString(a.WechselAm) -
+  dateAusString(b.WechselAm)
+ );
+
+ let html = `
+<table style="
+ width:auto;
+ min-width:700px;
+ margin:auto;
+">
+ <thead>
+ <tr>
+ <th>Wechsel</th>
+ <th>Vorname</th>
+ <th>Nachname</th>
+ <th>Geburtstag</th>
+ <th>Von</th>
+ <th>Nach</th>
+ </tr>
+ </thead>
+ <tbody>
+ `;
+
+ liste.forEach(e => {
+
+  html += `
+  <tr>
+   <td>${e.WechselAm}</td>
+   <td>${e.Vorname}</td>
+   <td>${e.Nachname}</td>
+   <td>${e.Geburtsdatum}</td>
+   <td>${e.AktuelleGruppe}</td>
+   <td>${e.NeueGruppe}</td>
+  </tr>
+  `;
+
+ });
+
+ html += `
+ </tbody>
+ </table>
+ `;
+
+ document.getElementById(
+  "jahrInhalt"
+ ).innerHTML = html;
+
+ document.getElementById(
+  "jahrModal"
+ ).style.display = "flex";
+
+}
+function zeigeHinweise() {
+
+ const liste = ergebnis.filter(
+ e => e.Hinweis !== ""
+ );
+
+ if(liste.length === 0){
+
+  showInfoModal(
+   "Keine Auffälligkeiten",
+   "Es wurden keine Auffälligkeiten gefunden."
+  );
+
+  return;
+ }
+
+ let html = `
+ <table style="
+ width:auto;
+ min-width:700px;
+ margin:auto;
+ ">
+ <thead>
+ <tr>
+ <th>Vorname</th>
+ <th>Nachname</th>
+ <th>Geburtstag</th>
+ <th>Gruppe</th>
+ <th>Hinweis</th>
+ </tr>
+ </thead>
+ <tbody>
+ `;
+
+ liste.forEach(e => {
+
+  html += `
+  <tr>
+   <td>${e.Vorname}</td>
+   <td>${e.Nachname}</td>
+   <td>${e.Geburtsdatum}</td>
+   <td>${e.AktuelleGruppe}</td>
+   <td>${e.Hinweis}</td>
+  </tr>
+  `;
+
+ });
+
+ html += `
+ </tbody>
+ </table>
+ `;
+
+ document.getElementById(
+  "hinweisInhalt"
+ ).innerHTML = html;
+
+ document.getElementById(
+  "hinweisModal"
+ ).style.display = "flex";
+
+}
 function exportExcel() {
   const ws = XLSX.utils.json_to_sheet(ergebnis);
   const wb = XLSX.utils.book_new();
@@ -1902,11 +2178,21 @@ function exportExcel() {
 
 window.onload = function() {
 
+
+const gespeichert =
+ localStorage.getItem("sperrtermine");
+
+if (gespeichert) {
+ sperrtermine = JSON.parse(gespeichert);
+ renderSperrtermine();
+}
+
   // Dateifelder leeren
   document.getElementById("g14").value = "";
   document.getElementById("g45").value = "";
   document.getElementById("g67").value = "";
   document.getElementById("g811").value = "";
+  document.getElementById("gjungschar").value = "";
 
   // Anzeigen zurücksetzen
   document.getElementById("g14Name").querySelector("span").innerText =
@@ -1920,12 +2206,17 @@ window.onload = function() {
 
   document.getElementById("g811Name").querySelector("span").innerText =
     "Keine Datei ausgewählt";
+	
+	document.getElementById("gjungscharName")
+.querySelector("span").innerText =
+"Keine Datei ausgewählt";
 
   // Entfernen-Buttons ausblenden
   document.getElementById("g14Remove").style.display = "none";
   document.getElementById("g45Remove").style.display = "none";
   document.getElementById("g67Remove").style.display = "none";
   document.getElementById("g811Remove").style.display = "none";
+  document.getElementById("gjungscharRemove").style.display = "none";
 
   // Tabelle leeren
   document.querySelector("#result tbody").innerHTML = "";
@@ -1964,6 +2255,66 @@ window.onload = function() {
 
 
 
+<div class="modal" id="jahrModal">
 
+ <div
+ class="modal-content"
+ style="
+ width:900px;
+ max-width:95%;
+ max-height:80vh;
+ padding:15px;
+ overflow:auto;
+ ">
+
+ <h3>📅 Wechsel nächstes Jahr</h3>
+
+ <div
+ id="jahrInhalt"
+ style="
+ max-height:60vh;
+ overflow-y:auto;
+ ">
+ </div>
+
+ <button onclick="closeJahrModal()">
+ Schließen
+ </button>
+
+ </div>
+
+</div>
+
+
+<div class="modal" id="hinweisModal">
+
+ <div
+ class="modal-content"
+ style="
+ width:900px;
+ max-width:95%;
+ max-height:80vh;
+ overflow:auto;
+ ">
+
+ <h3>⚠ Auffälligkeiten</h3>
+
+ <div
+ id="hinweisInhalt"
+ style="
+ max-height:60vh;
+ overflow-y:auto;
+ ">
+ </div>
+
+ <button onclick="closeHinweisModal()">
+ Schließen
+ </button>
+
+ </div>
+
+</div>
+
+</div>
 </body>
 </html>
