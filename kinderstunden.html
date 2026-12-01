@@ -239,6 +239,21 @@ td,th{
     box-sizing:border-box;
   ">
 
+<p>Für welches Jahr?</p>
+
+<input
+ type="number"
+ id="pdfJahr"
+ value="2027"
+ min="2020"
+ max="2100"
+ style="
+ width:100%;
+ margin-bottom:10px;
+ padding:8px;
+ box-sizing:border-box;
+ ">
+
     <p>Für welche Gruppe willst du den Plan erstellen?</p>
 
 <select id="pdfGruppe" style="width:100%;margin-bottom:10px;">
@@ -1091,6 +1106,33 @@ async function auswerten() {
 }
   const tbody = document.querySelector("#result tbody");
   tbody.innerHTML = "";
+  alle.sort((a,b)=>{
+
+ const reihenfolge = {
+  "1–4": 1,
+  "4–6": 2,
+  "6–8": 3,
+  "8–12": 4,
+  "Jungschar": 5
+ };
+
+ const gruppeVergleich =
+  reihenfolge[a._gruppe] -
+  reihenfolge[b._gruppe];
+
+ if(gruppeVergleich !== 0){
+  return gruppeVergleich;
+ }
+
+ return (
+  (a.Nachname || "")
+  .localeCompare(
+   b.Nachname || "",
+   "de"
+  )
+ );
+
+});
 
   alle.forEach(k => {
     const dobRaw = holeGeburtsdatum(k);
@@ -1214,7 +1256,9 @@ const doc = new jsPDF({
 
 
   const jahr =
-    new Date().getFullYear();
+ parseInt(
+  document.getElementById("pdfJahr").value
+ );
 
   const termine = [];
 
@@ -1448,17 +1492,41 @@ doc.text(
 
   ergebnis
 
+
+
+
   .filter(k => {
 
-  // Aktuell in dieser Gruppe
-  if(
+ const wechsel =
+  dateAusString(k.WechselAm);
+
+ // Wechsel genau zum 01.01.
+ if(
+  wechsel &&
+  wechsel.getFullYear() === jahr &&
+  wechsel.getMonth() === 0 &&
+  wechsel.getDate() === 1
+ ){
+
+  if(k.AktuelleGruppe === gruppe){
+   return false;
+  }
+
+  if(k.NeueGruppe === gruppe){
+   return true;
+  }
+
+ }
+
+ // Aktuell in dieser Gruppe
+ if(
   k.AktuelleGruppe.replace("-", "–") === gruppe
-){
+ ){
   return true;
-}
+ }
 
+ // Kommt dieses Jahr neu dazu
 
-  // Kommt dieses Jahr neu dazu
   if(k.NeueGruppe === gruppe){
 
     const wechsel =
